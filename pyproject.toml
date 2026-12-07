@@ -4,12 +4,14 @@ version = "0.1.0"
 description = "Assistant culinaire familial sur WhatsApp"
 requires-python = ">=3.11"
 dependencies = [
+  "anthropic>=2.17.0",
   #"httpx>=0.27,<1.0",
   #"openai>=1.50,<3.0",
   "fastapi>=0.165.2",
   "httpx>=0.29.0",
   "pydantic-settings>=2.16.4",
   "python-dotenv>=1.2.4",
+  "requests>=2.34.2",
   "sqlalchemy>=2.1.10",
   "uvicorn>=0.55.0",
 ]
