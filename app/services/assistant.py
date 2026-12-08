@@ -11,20 +11,25 @@ Quand une information manque, pose une seule question claire. Sois concise et pr
 
 
 def generate_reply(message: str) -> str:
-    if not settings.openai_api_key:
+    if not settings.anthropic_api_key:
         return (
             "Bonjour ! 😊 Je suis Notre Cuisine. Je peux vous aider à choisir le repas du jour, "
             "préparer un menu hebdomadaire ou ajouter un nouveau plat à votre catalogue. "
-            "Configurez OPENAI_API_KEY pour activer les réponses IA."
+            "Configurez ANTHROPIC_API_KEY pour activer les réponses IA."
         )
 
-    # Import lazily so the API and deterministic meal engine can run before the AI SDK is installed.
-    from openai import OpenAI
+    from anthropic import Anthropic
 
-    client = OpenAI(api_key=settings.openai_api_key)
-    response = client.responses.create(
-        model=settings.openai_model,
-        instructions=SYSTEM_PROMPT,
-        input=message,
+    client = Anthropic()
+    response = client.messages.create(
+        model=settings.anthropic_model,
+        max_tokens=settings.anthropic_max_tokens,
+        system=SYSTEM_PROMPT,
+        messages=[{"role": "user", "content": message}],
     )
-    return response.output_text.strip()
+
+    text_blocks = [
+        block.text for block in response.content
+        if getattr(block, "type", None) == "text"
+    ]
+    return "\n".join(text_blocks).strip()

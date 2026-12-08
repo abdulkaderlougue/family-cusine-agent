@@ -1,155 +1,80 @@
 # Notre Cuisine – V1
 
-Assistant culinaire familial en français, construit avec FastAPI, SQLAlchemy et PostgreSQL (SQLite par défaut pour le développement local).
+Assistant culinaire familial en français, construit avec FastAPI, SQLAlchemy, Anthropic Python SDK et la WhatsApp Agent API.
 
-## Fonctionnalités V1
+## Fonctionnalités
 
-- Profil du foyer et membres (mari / épouse).
-- Catalogue de plats initialisé avec les plats communiqués.
+- Profil du foyer et catalogue initial de plats.
 - Suggestions distinctes pour déjeuner et dîner.
-- Règle : éviter le riz au dîner lorsque suffisamment d'alternatives existent.
-- Éviter les plats consommés au cours des trois derniers jours lorsque d'autres choix existent.
-- Générer un plan indicatif sur sept jours, avec déjeuner et dîner et limitation des répétitions.
-- Enregistrer les repas et les retours (`loved`, `liked`, `disliked`).
-- Webhook WhatsApp Cloud API pour les messages texte.
-- Réponses WhatsApp pour « Qu'est-ce qu'on mange ? », « Menu de la semaine » et « Liste des plats ».
-- Réponse IA optionnelle via l'OpenAI Responses API ; mode de repli sans clé API.
+- Règle : privilégier les repas sans riz au dîner.
+- Historique des repas et planification hebdomadaire.
+- Réponses IA avec Anthropic.
+- Réception des messages par polling `GET /updates`.
+- Envoi des réponses par `POST /messages`.
+- Le curseur `next_offset` est sauvegardé localement dans `.whatsapp_agent_offset`.
 
-## 1. Installation
+## Installation
 
-Python 3.11 ou plus récent est recommandé.
+Python 3.11+ recommandé.
 
 ```bash
 python -m venv .venv
-# Windows PowerShell:
+# Windows PowerShell
 .venv\Scripts\Activate.ps1
-# macOS/Linux:
+# macOS/Linux
 source .venv/bin/activate
 
 pip install -e ".[dev]"
-cp .env.example .env
+Copy-Item .env.example .env
 ```
 
-Sur Windows PowerShell, remplacez `cp .env.example .env` par `Copy-Item .env.example .env`.
+Sur macOS/Linux, utilisez `cp .env.example .env`.
 
-## 2. Initialiser la base et les données
+## Configuration
+
+Dans `.env`, renseignez votre clé Anthropic :
+
+```env
+ANTHROPIC_API_KEY=your_anthropic_api_key
+ANTHROPIC_MODEL=claude-sonnet-4-5
+```
+
+Configurez ensuite le polling WhatsApp Agent :
+
+```env
+WHATSAPP_AGENT_BASE_URL=https://api.whatsapp.com/agent/v1/
+WHATSAPP_AGENT_POLLING_ENABLED=true
+WHATSAPP_AGENT_LIMIT=10
+WHATSAPP_AGENT_TIMEOUT=30
+```
+
+Le client utilise le format de message WhatsApp Agent communiqué :
+- `GET {BASE_URL}updates` avec `offset` (si présent), `limit` et `timeout`.
+- `POST {BASE_URL}messages` avec `messaging_product`, `to`, `type` et `text.body`.
+
+Aucun endpoint Meta Cloud API, webhook Meta, jeton Meta ou signature Meta n'est utilisé ici.
+
+## Initialiser la base
 
 ```bash
 python -m app.seed
 ```
 
-SQLite est utilisé par défaut et crée `notre_cuisine.db` dans le dossier du projet.
+SQLite est utilisé par défaut. Pour PostgreSQL, définissez `DATABASE_URL` et installez le pilote correspondant.
 
-Pour PostgreSQL, définissez par exemple :
-
-```env
-DATABASE_URL=postgresql+psycopg://user:password@localhost:5432/notre_cuisine
-```
-
-Puis installez le pilote : `pip install psycopg[binary]`.
-
-## 3. Lancer l'API
+## Lancer
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
 - API : http://127.0.0.1:8000
-- Documentation interactive : http://127.0.0.1:8000/docs
+- Documentation : http://127.0.0.1:8000/docs
 - Santé : http://127.0.0.1:8000/health
 
-## 4. Tester les endpoints
+Le poller démarre automatiquement lorsque `WHATSAPP_AGENT_POLLING_ENABLED=true`.
+Pour un déploiement avec plusieurs workers/instances, ne démarrez qu'un seul poller par compte WhatsApp afin d'éviter le traitement concurrent du même curseur.
 
-Lister les plats :
+## Remarque sur le curseur
 
-```bash
-curl http://127.0.0.1:8000/api/v1/dishes
-```
-
-Suggestions déjeuner :
-
-```bash
-curl http://127.0.0.1:8000/api/v1/suggestions/lunch
-```
-
-Suggestions dîner :
-
-```bash
-curl http://127.0.0.1:8000/api/v1/suggestions/dinner
-```
-
-Ajouter un plat :
-
-```bash
-curl -X POST http://127.0.0.1:8000/api/v1/dishes \
-  -H "Content-Type: application/json" \
-  -d '{"name":"Sauce feuille","category":"riz_sauce","cuisine":"ivorian","meal_types":["lunch"],"rice_based":true}'
-```
-
-Enregistrer un repas :
-
-```bash
-curl -X POST http://127.0.0.1:8000/api/v1/meal-history \
-  -H "Content-Type: application/json" \
-  -d '{"dish_id":1,"meal_type":"lunch","feedback":"loved","recorded_by":"wife"}'
-```
-
-## 5. Configuration IA
-
-Ajoutez une clé API dans `.env` :
-
-```env
-OPENAI_API_KEY=your_key_here
-OPENAI_MODEL=gpt-5-mini
-```
-
-La clé API est distincte d'un abonnement ChatGPT. Ne la partagez pas et ne la commitez jamais dans Git.
-
-## 6. Configuration WhatsApp
-
-Créez une application Meta avec WhatsApp Cloud API, puis configurez dans `.env` :
-
-```env
-WHATSAPP_ACCESS_TOKEN=...
-WHATSAPP_PHONE_NUMBER_ID=...
-WHATSAPP_VERIFY_TOKEN=une_valeur_secrete_longue
-WHATSAPP_APP_SECRET=...
-ALLOWED_WHATSAPP_NUMBERS=14165550123,14165550456
-```
-
-Exposez l'application via une URL HTTPS publique (par exemple avec un tunnel pendant le développement), puis configurez le webhook :
-
-`https://VOTRE-DOMAINE/webhooks/whatsapp`
-
-Abonnez le webhook au champ `messages`. Utilisez le même `WHATSAPP_VERIFY_TOKEN` dans Meta et dans `.env`.
-
-Avant toute utilisation réelle, configurez `WHATSAPP_APP_SECRET`, les numéros autorisés et HTTPS. Le mode développement accepte les webhooks sans signature uniquement pour faciliter les essais locaux.
-
-Note : ce premier adaptateur traite les messages texte uniquement. Les événements sont acquittés rapidement ; une file de tâches persistante et une déduplication des événements seront ajoutées avant une utilisation plus robuste.
-
-## 7. Tests
-
-```bash
-pytest
-```
-
-## Structure
-
-```text
-app/
-  api/routes/       # Endpoints HTTP et webhook WhatsApp
-  core/             # Configuration
-  db/               # Modèles et session SQLAlchemy
-  integrations/     # Adaptateurs externes (WhatsApp)
-  services/         # Catalogue, recommandations, IA
-  main.py           # Application FastAPI
-  seed.py           # Données initiales du foyer
-tests/              # Tests automatisés
-```
-
-## Limites connues de V1
-
-- Les commandes WhatsApp de suggestions, menu hebdomadaire et catalogue sont déterministes. Les messages libres utilisent l'IA si une clé est configurée. L'ajout conversationnel de plats et les retours en langage naturel seront ajoutés ensuite.
-- La liste de courses, la gestion détaillée des ingrédients et les outils IA connectés à la base sont prévus pour V1.1.
-- Le catalogue initial contient une entrée provisoire « Riz avec sauce (à préciser) » : ajoutez chaque sauce séparément à mesure que la famille les communique.
-- Les suggestions sont basées sur des règles simples et non sur un modèle nutritionnel.
+Le `next_offset` est sauvegardé dans un fichier local. C'est suffisant pour le développement et un déploiement simple sur une instance persistante. Pour plusieurs instances ou un environnement de production, déplacez ce curseur dans PostgreSQL.

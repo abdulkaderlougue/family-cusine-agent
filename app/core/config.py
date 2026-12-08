@@ -8,21 +8,26 @@ class Settings(BaseSettings):
     default_household_name: str = "Notre Cuisine"
     default_language: str = "fr"
 
-    openai_api_key: str | None = None
-    openai_model: str = "gpt-5-mini"
+    # Anthropic
+    anthropic_api_key: str | None = None
+    anthropic_model: str = "claude-haiku-5-5"
+    anthropic_max_tokens: int = 1024
 
-    whatsapp_access_token: str | None = None
-    whatsapp_phone_number_id: str | None = None
-    whatsapp_verify_token: str = "change-me"
-    whatsapp_app_secret: str | None = None
-    whatsapp_api_version: str = "v23.0"
-    allowed_whatsapp_numbers: str = ""
+    # WhatsApp Agent API (not Meta WhatsApp Cloud API)
+    whatsapp_access_token: str 
+    whatsapp_user_id: int 
+    whatsapp_agent_base_url: str = "https://api.whatsapp.com/agent/v1/"
+    whatsapp_agent_polling_enabled: bool = False
+    whatsapp_agent_limit: int = 10
+    whatsapp_agent_timeout: int = 25
+    whatsapp_agent_initial_offset: int | None = None
+    whatsapp_agent_offset_file: str = ".whatsapp_agent_offset"
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
-
-    @property
-    def allowed_numbers(self) -> set[str]:
-        return {item.strip().replace("+", "") for item in self.allowed_whatsapp_numbers.split(",") if item.strip()}
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
 
 
 settings = Settings()

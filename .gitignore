@@ -6,3 +6,5 @@ __pycache__/
 *.db
 .coverage
 .DS_Store
+notre_cuisine.db
+.whatsapp_agent_offset
