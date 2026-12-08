@@ -46,8 +46,8 @@ async def poll_whatsapp_agent() -> None:
                 # the same batch can be received again on the next poll.
                 for sender, message_id, incoming_text in extract_text_messages(updates):
                     logger.info("Message WhatsApp reçu (id=%s) (msg=%s).", message_id, incoming_text)
-                    # answer = await asyncio.to_thread(handle_message, incoming_text)
-                    # await send_text_message(sender, answer)
+                    answer = await asyncio.to_thread(handle_message, incoming_text)
+                    await send_text_message(sender, answer)
 
                 next_offset = updates.get("next_offset")
                 if next_offset is not None:
